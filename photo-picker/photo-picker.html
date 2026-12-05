@@ -13,25 +13,44 @@
   header h1 { font-size: 17px; margin: 0 8px 0 0; }
   button, label.btn { background: #3a3a44; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit; }
   button:hover, label.btn:hover { background: #4a4a56; }
-  button.on { background: #c0392b; border-color: #e74c3c; }
+  button.on { background: #2471a3; border-color: #5dade2; }
   #count { margin-left: auto; font-weight: 600; }
+  #views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px;
+           background: #222228; border-bottom: 1px solid #333; }
+  .view-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .view-x { background: none; border: none; color: #aaa; padding: 0 2px; font-size: 16px; line-height: 1; cursor: pointer; }
+  .view-x:hover { color: #fff; }
   #drop { margin: 40px auto; max-width: 560px; padding: 48px; text-align: center; border: 2px dashed #555; border-radius: 12px; color: #aaa; }
   #drop.hover { border-color: #e74c3c; color: #fff; }
+  #empty { display: none; margin: 40px auto; text-align: center; color: #888; }
   #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size), 1fr)); gap: 14px; padding: 16px; }
   .card { position: relative; background: #2a2a31; border-radius: 10px; overflow: hidden; border: 3px solid transparent; }
   .card.fav { border-color: #e74c3c; }
   .card img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #111; cursor: zoom-in; }
   .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
   .bar .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #bbb; }
-  .heart { font-size: 22px; background: none; border: none; padding: 0 4px; color: #777; }
-  .card.fav .heart { color: #e74c3c; }
-  .hide-unfav .card:not(.fav) { display: none; }
+  .heart, .list-btn { font-size: 22px; background: none; border: none; padding: 0 4px; color: #777; line-height: 1; }
+  .list-btn { font-size: 20px; color: #777; }
+  .card.fav .heart, #lbHeart.fav { color: #e74c3c; }
+  .card.listed .list-btn, #lbList.on, .list-btn.on { color: #5dade2; }
   #lb { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; align-items: center; justify-content: center; z-index: 10; }
   #lb.open { display: flex; }
   #lb img { max-width: 94vw; max-height: 86vh; object-fit: contain; }
   #lbInfo { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; color: #ccc; }
   #lbInfo b.fav { color: #e74c3c; }
-  #toast { position: fixed; bottom: 20px; right: 20px; background: #333; padding: 10px 14px; border-radius: 8px; display: none; z-index: 20; }
+  .lb-actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #lbHint { margin-top: 4px; font-size: 13px; color: #999; }
+  #toast { position: fixed; bottom: 20px; right: 20px; background: #333; padding: 10px 14px; border-radius: 8px; display: none; z-index: 40; max-width: 360px; }
+  #listMenu { position: fixed; z-index: 30; width: 260px; background: #2a2a31; border: 1px solid #555; border-radius: 10px;
+              padding: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  #listMenu h3 { margin: 0 0 8px; font-size: 13px; color: #bbb; font-weight: 600; }
+  #listMenu .rows { max-height: 240px; overflow: auto; }
+  #listMenu label { display: flex; align-items: center; gap: 8px; padding: 5px 4px; cursor: pointer; border-radius: 4px; }
+  #listMenu label:hover { background: #3a3a44; }
+  #listMenu .empty { color: #888; font-size: 13px; padding: 4px 0; }
+  #listMenu .new { display: flex; gap: 6px; margin-top: 8px; }
+  #listMenu input[type=text] { flex: 1; min-width: 0; background: #1b1b1f; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 6px 8px; font: inherit; }
+  #listMenu .new button { padding: 6px 10px; }
 </style>
 </head>
 <body>
@@ -39,97 +58,473 @@
   <h1>Photo Picker</h1>
   <label class="btn">Choose photos…<input id="files" type="file" accept="image/*" multiple hidden></label>
   <label>Size <input id="size" type="range" min="180" max="700" value="320"></label>
-  <button id="onlyFav">Show favorites only</button>
-  <button id="copy">Copy favorite filenames</button>
-  <button id="download">Download list</button>
-  <button id="clear">Clear favorites</button>
+  <button type="button" id="saveFolder">Save favorites to folder</button>
+  <button type="button" id="copy">Copy favorite filenames</button>
+  <button type="button" id="clear">Clear favorites</button>
   <span id="count">0 favorites</span>
 </header>
+<nav id="views"></nav>
 
 <div id="drop">Drag your photos (or a whole folder's contents) here, or click <b>Choose photos…</b><br><br>
-  Click the ♥ or press <b>F</b> in full-screen view to mark favorites. Picks are remembered by filename if you reopen this page.</div>
+  Click the ♥ or press <b>F</b> in full-screen view to mark favorites. Use <b>☰</b> to add a photo to a list (photos can be on more than one).
+  Save copies of the current view to a folder. Picks and lists are remembered by filename if you reopen this page.</div>
+<div id="empty">No photos in this view.</div>
 <div id="grid"></div>
 
-<div id="lb"><img id="lbImg" alt=""><div id="lbInfo"></div></div>
+<div id="lb">
+  <img id="lbImg" alt="">
+  <div id="lbInfo">
+    <div class="lb-actions">
+      <button type="button" class="list-btn" id="lbList" title="Add to list">☰</button>
+      <button type="button" class="heart" id="lbHeart" title="Favorite">♥</button>
+      <span id="lbText"></span>
+    </div>
+    <div id="lbHint">← → to move · F or Space to favorite · Esc to close</div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
-const KEY = 'photoPickerFavs';
-let favs = new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
-let photos = []; // {name, url}
-let cur = -1;
+const FAV_KEY = 'photoPickerFavs';
+const LIST_KEY = 'photoPickerLists';
+let favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]'));
+let listMap = loadLists();
+let photos = []; // {name, url, file}
+let cur = -1; // index into viewPhotos(), or -1
+let view = 'all'; // 'all' | 'favorites' | 'list:<name>'
 const $ = id => document.getElementById(id);
 const grid = $('grid');
 
-function save() { localStorage.setItem(KEY, JSON.stringify([...favs])); updateCount(); }
+function loadLists() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LIST_KEY) || '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (!k) continue;
+      out[k] = Array.isArray(v) ? v.map(String) : [];
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveFavs() { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); }
+function saveLists() { localStorage.setItem(LIST_KEY, JSON.stringify(listMap)); }
+
+function viewName() {
+  if (view === 'all') return 'all';
+  if (view === 'favorites') return 'favorites';
+  return view.slice(5);
+}
+function viewPhotos() {
+  if (view === 'all') return photos;
+  if (view === 'favorites') return photos.filter(p => favs.has(p.name));
+  const set = new Set(listMap[viewName()] || []);
+  return photos.filter(p => set.has(p.name));
+}
+function listsFor(name) {
+  return Object.keys(listMap).filter(l => (listMap[l] || []).includes(name));
+}
+
+function toast(msg, ms) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.style.display = 'none', ms || 2200);
+}
+
 function updateCount() {
   const n = photos.filter(p => favs.has(p.name)).length;
   $('count').textContent = `${n} favorite${n === 1 ? '' : 's'} of ${photos.length}`;
 }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 1800); }
+
+function updateSaveLabel() {
+  const btn = $('saveFolder');
+  if (view === 'all') btn.textContent = 'Save all to folder';
+  else if (view === 'favorites') btn.textContent = 'Save favorites to folder';
+  else btn.textContent = `Save “${viewName()}” to folder`;
+}
 
 function load(fileList) {
   const files = [...fileList].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|bmp)$/i.test(f.name));
   if (!files.length) return;
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   photos.forEach(p => URL.revokeObjectURL(p.url));
-  photos = files.map(f => ({ name: f.name, url: URL.createObjectURL(f) }));
+  photos = files.map(f => ({ name: f.name, url: URL.createObjectURL(f), file: f }));
   $('drop').style.display = 'none';
-  render();
+  closeLb();
+  renderAll();
 }
 
-function render() {
-  grid.innerHTML = '';
-  photos.forEach((p, i) => {
+function renderAll(preferName) {
+  renderViews();
+  renderGrid();
+  updateCount();
+  updateSaveLabel();
+  if (cur >= 0) syncLb(preferName);
+  refreshOpenMenu();
+}
+
+function renderViews() {
+  const nav = $('views');
+  nav.replaceChildren();
+  const add = (id, label, deletable) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'view-btn' + (view === id ? ' on' : '');
+    b.appendChild(document.createTextNode(label));
+    b.onclick = () => { if (view !== id) { view = id; closeListMenu(); renderAll(); } };
+    if (deletable) {
+      const x = document.createElement('span');
+      x.className = 'view-x';
+      x.title = 'Delete list';
+      x.setAttribute('role', 'button');
+      x.textContent = '×';
+      x.onclick = e => { e.stopPropagation(); deleteList(id.slice(5)); };
+      b.appendChild(x);
+    }
+    nav.appendChild(b);
+  };
+  add('all', `All (${photos.length})`);
+  const favN = photos.filter(p => favs.has(p.name)).length;
+  add('favorites', `Favorites (${favN})`);
+  for (const name of Object.keys(listMap)) {
+    const n = photos.filter(p => (listMap[name] || []).includes(p.name)).length;
+    add('list:' + name, `${name} (${n})`, true);
+  }
+}
+
+function renderGrid() {
+  const vis = viewPhotos();
+  grid.replaceChildren();
+  $('empty').style.display = photos.length && !vis.length ? 'block' : 'none';
+  vis.forEach((p, i) => {
+    const listed = listsFor(p.name).length > 0;
     const c = document.createElement('div');
-    c.className = 'card' + (favs.has(p.name) ? ' fav' : '');
-    c.innerHTML = `<img loading="lazy" alt=""><div class="bar"><span class="name"></span><button class="heart" title="Favorite">♥</button></div>`;
+    c.className = 'card' + (favs.has(p.name) ? ' fav' : '') + (listed ? ' listed' : '');
+    c.dataset.name = p.name;
+    c.innerHTML = `<img loading="lazy" alt=""><div class="bar"><span class="name"></span><button type="button" class="list-btn" title="Add to list">☰</button><button type="button" class="heart" title="Favorite">♥</button></div>`;
     c.querySelector('img').src = p.url;
     c.querySelector('.name').textContent = `${i + 1}. ${p.name}`;
     c.querySelector('img').onclick = () => openLb(i);
-    c.querySelector('.heart').onclick = () => toggle(i);
+    c.querySelector('.heart').onclick = () => toggleFav(p.name);
+    const listBtn = c.querySelector('.list-btn');
+    if (listed) listBtn.classList.add('on');
+    listBtn.title = listed ? `In ${listsFor(p.name).length} list(s)` : 'Add to list';
+    listBtn.onclick = e => { e.stopPropagation(); openListMenu(listBtn, p.name); };
     grid.appendChild(c);
   });
-  updateCount();
 }
 
-function toggle(i) {
-  const name = photos[i].name;
+function toggleFav(name) {
   favs.has(name) ? favs.delete(name) : favs.add(name);
-  grid.children[i].classList.toggle('fav', favs.has(name));
-  save();
-  if (cur === i) showLb();
+  saveFavs();
+  renderAll(name);
+}
+
+function setListMember(photoName, listName, on) {
+  const arr = listMap[listName] ? [...listMap[listName]] : [];
+  const i = arr.indexOf(photoName);
+  if (on && i < 0) arr.push(photoName);
+  if (!on && i >= 0) arr.splice(i, 1);
+  listMap[listName] = arr;
+  saveLists();
+  renderAll();
+}
+
+function createList(listName, photoName) {
+  const name = listName.trim();
+  if (!name) return { ok: false, msg: 'Enter a list name' };
+  if (!listMap[name]) listMap[name] = [];
+  if (photoName && !listMap[name].includes(photoName)) listMap[name].push(photoName);
+  saveLists();
+  renderAll();
+  return { ok: true, name };
+}
+
+function deleteList(name) {
+  if (!listMap[name]) return;
+  if (!confirm(`Delete the list “${name}”? Photos themselves are not deleted.`)) return;
+  delete listMap[name];
+  saveLists();
+  if (view === 'list:' + name) view = 'all';
+  closeListMenu();
+  renderAll();
+}
+
+let menuCleanup = null;
+let menuPhoto = null;
+let menuAnchor = null;
+function closeListMenu() {
+  if (menuCleanup) { menuCleanup(); menuCleanup = null; }
+  menuPhoto = null;
+  menuAnchor = null;
+  const m = $('listMenu');
+  if (m) m.remove();
+}
+function menuAnchorFor(photoName) {
+  const vis = viewPhotos();
+  if (cur >= 0 && vis[cur] && vis[cur].name === photoName && $('lb').classList.contains('open')) return $('lbList');
+  const card = [...grid.children].find(c => c.dataset.name === photoName);
+  return card ? card.querySelector('.list-btn') : null;
+}
+function refreshOpenMenu() {
+  const menu = $('listMenu');
+  if (!menu || !menuPhoto) return;
+  const active = menu.querySelector('input[type=text]');
+  const keepFocus = document.activeElement === active;
+  const typed = active ? active.value : '';
+  fillListMenu(menu, menuPhoto);
+  const input = menu.querySelector('input[type=text]');
+  if (input && typed) input.value = typed;
+  if (input && keepFocus) input.focus();
+  const anchor = menuAnchorFor(menuPhoto) || menuAnchor;
+  if (anchor) { menuAnchor = anchor; placeMenu(menu, anchor); }
+}
+
+function fillListMenu(menu, photoName) {
+  menu.replaceChildren();
+  const h = document.createElement('h3');
+  h.textContent = 'Lists';
+  menu.appendChild(h);
+  const names = Object.keys(listMap);
+  if (!names.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = 'No lists yet. Create one below.';
+    menu.appendChild(empty);
+  } else {
+    const rows = document.createElement('div');
+    rows.className = 'rows';
+    names.forEach(listName => {
+      const lab = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = (listMap[listName] || []).includes(photoName);
+      cb.onchange = () => setListMember(photoName, listName, cb.checked);
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(listName));
+      rows.appendChild(lab);
+    });
+    menu.appendChild(rows);
+  }
+  const form = document.createElement('form');
+  form.className = 'new';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 60;
+  input.placeholder = 'New list name';
+  input.setAttribute('aria-label', 'New list name');
+  const add = document.createElement('button');
+  add.type = 'submit';
+  add.textContent = 'Create';
+  form.onsubmit = e => {
+    e.preventDefault();
+    const res = createList(input.value, photoName);
+    if (!res.ok) { toast(res.msg); return; }
+    const again = menu.querySelector('input[type=text]');
+    if (again) { again.value = ''; again.focus(); }
+  };
+  form.appendChild(input);
+  form.appendChild(add);
+  menu.appendChild(form);
+}
+
+function placeMenu(menu, anchor) {
+  if (!menu || !anchor) return;
+  const r = anchor.getBoundingClientRect();
+  const pad = 8;
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  const w = menu.offsetWidth;
+  const h = menu.offsetHeight;
+  let left = r.left;
+  let top = r.bottom + 4;
+  if (left + w > window.innerWidth - pad) left = window.innerWidth - w - pad;
+  if (left < pad) left = pad;
+  if (top + h > window.innerHeight - pad) top = r.top - h - 4;
+  if (top < pad) top = pad;
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+}
+
+function openListMenu(anchor, photoName) {
+  closeListMenu();
+  menuPhoto = photoName;
+  menuAnchor = anchor;
+  const menu = document.createElement('div');
+  menu.id = 'listMenu';
+  document.body.appendChild(menu);
+  fillListMenu(menu, photoName);
+  placeMenu(menu, anchor);
+  const onPtr = e => {
+    const live = menuAnchorFor(menuPhoto) || menuAnchor;
+    if (menu.contains(e.target) || (live && live.contains(e.target))) return;
+    closeListMenu();
+  };
+  const onReposition = () => {
+    const live = menuAnchorFor(menuPhoto) || menuAnchor;
+    if (live) placeMenu(menu, live);
+  };
+  setTimeout(() => document.addEventListener('pointerdown', onPtr, true), 0);
+  window.addEventListener('resize', onReposition);
+  window.addEventListener('scroll', onReposition, true);
+  menuCleanup = () => {
+    document.removeEventListener('pointerdown', onPtr, true);
+    window.removeEventListener('resize', onReposition);
+    window.removeEventListener('scroll', onReposition, true);
+  };
 }
 
 function openLb(i) { cur = i; $('lb').classList.add('open'); showLb(); }
+function closeLb() { $('lb').classList.remove('open'); cur = -1; closeListMenu(); }
+function syncLb(preferName) {
+  const vis = viewPhotos();
+  if (!vis.length) { closeLb(); return; }
+  if (preferName) {
+    const idx = vis.findIndex(p => p.name === preferName);
+    if (idx >= 0) cur = idx;
+    else if (cur >= vis.length) cur = vis.length - 1;
+  } else if (cur >= vis.length) {
+    cur = vis.length - 1;
+  }
+  if (cur < 0) cur = 0;
+  showLb();
+}
 function showLb() {
-  const p = photos[cur];
+  const vis = viewPhotos();
+  const p = vis[cur];
+  if (!p) { closeLb(); return; }
   $('lbImg').src = p.url;
   const f = favs.has(p.name);
-  $('lbInfo').innerHTML = `${cur + 1} / ${photos.length} — ${p.name} — <b class="${f ? 'fav' : ''}">${f ? '♥ Favorite' : 'not a favorite'}</b><br>← → to move · F or Space to favorite · Esc to close`;
+  const listed = listsFor(p.name).length > 0;
+  $('lbHeart').classList.toggle('fav', f);
+  $('lbList').classList.toggle('on', listed);
+  const where = view === 'all' ? '' : ` · ${view === 'favorites' ? 'Favorites' : viewName()}`;
+  const text = $('lbText');
+  text.replaceChildren();
+  text.appendChild(document.createTextNode(`${cur + 1} / ${vis.length}${where} — ${p.name} — `));
+  if (f) {
+    const b = document.createElement('b');
+    b.className = 'fav';
+    b.textContent = '♥ Favorite';
+    text.appendChild(b);
+  } else {
+    text.appendChild(document.createTextNode('not a favorite'));
+  }
 }
-function closeLb() { $('lb').classList.remove('open'); cur = -1; }
-$('lb').onclick = e => { if (e.target.id === 'lb') closeLb(); };
+$('lb').onclick = e => { if (e.target.id === 'lb') { closeListMenu(); closeLb(); } };
+$('lbHeart').onclick = e => { e.stopPropagation(); const vis = viewPhotos(); if (vis[cur]) toggleFav(vis[cur].name); };
+$('lbList').onclick = e => { e.stopPropagation(); const vis = viewPhotos(); if (vis[cur]) openListMenu($('lbList'), vis[cur].name); };
 
 document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea')) {
+    if (e.key === 'Escape') { closeListMenu(); e.target.blur(); e.preventDefault(); }
+    return;
+  }
+  if ($('listMenu')) {
+    if (e.key === 'Escape') { closeListMenu(); e.preventDefault(); }
+    return;
+  }
   if (cur < 0) return;
+  const vis = viewPhotos();
+  if (!vis.length) return;
   if (e.key === 'Escape') closeLb();
-  else if (e.key === 'ArrowRight') { cur = (cur + 1) % photos.length; showLb(); }
-  else if (e.key === 'ArrowLeft') { cur = (cur - 1 + photos.length) % photos.length; showLb(); }
-  else if (e.key === 'f' || e.key === 'F' || e.key === ' ') { e.preventDefault(); toggle(cur); }
+  else if (e.key === 'ArrowRight') { cur = (cur + 1) % vis.length; showLb(); }
+  else if (e.key === 'ArrowLeft') { cur = (cur - 1 + vis.length) % vis.length; showLb(); }
+  else if (e.key === 'f' || e.key === 'F' || e.key === ' ') { e.preventDefault(); toggleFav(vis[cur].name); }
 });
+
+function saveTargets() { return viewPhotos().filter(p => p.file); }
+
+function extSplit(name) {
+  const i = name.lastIndexOf('.');
+  if (i <= 0 || i === name.length - 1) return [name, ''];
+  return [name.slice(0, i), name.slice(i)];
+}
+
+async function fileExists(dir, name) {
+  try { await dir.getFileHandle(name); return true; } catch { return false; }
+}
+
+async function unusedName(dir, name) {
+  if (!(await fileExists(dir, name))) return { name, renamed: false };
+  const [base, ext] = extSplit(name);
+  let i = 1;
+  while (await fileExists(dir, `${base} (${i})${ext}`)) i++;
+  return { name: `${base} (${i})${ext}`, renamed: true };
+}
+
+async function downloadFallback(items, preface) {
+  const msg = (preface || 'This browser cannot save directly to a folder.') +
+    ` Download ${items.length} file${items.length === 1 ? '' : 's'} one by one instead?`;
+  if (!confirm(msg)) return;
+  for (let i = 0; i < items.length; i++) {
+    const a = document.createElement('a');
+    a.href = items[i].url;
+    a.download = items[i].name;
+    a.click();
+    if (i < items.length - 1) await new Promise(r => setTimeout(r, 300));
+  }
+  toast(`Started download of ${items.length} photo${items.length === 1 ? '' : 's'}. If asked, allow multiple downloads.`);
+}
+
+$('saveFolder').onclick = async () => {
+  const items = saveTargets();
+  const noun = view === 'all' ? 'photos' : view === 'favorites' ? 'favorites' : `photos in “${viewName()}”`;
+  if (!items.length) { toast(`No ${noun} to save`); return; }
+  if (typeof window.showDirectoryPicker !== 'function') {
+    return downloadFallback(items);
+  }
+  let dir;
+  try {
+    dir = await window.showDirectoryPicker({ id: 'photo-picker-save', mode: 'readwrite', startIn: 'pictures' });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    return downloadFallback(items, 'Could not open a folder (this needs Chrome or Edge, over http://localhost or https).');
+  }
+  if (dir.requestPermission) {
+    try {
+      const perm = await dir.requestPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') { toast('Folder permission was not granted'); return; }
+    } catch { /* some browsers only grant via the picker */ }
+  }
+  let saved = 0, renamed = 0, failed = 0;
+  for (const p of items) {
+    try {
+      const pick = await unusedName(dir, p.name);
+      const handle = await dir.getFileHandle(pick.name, { create: true });
+      const writable = await handle.createWritable();
+      await writable.write(p.file);
+      await writable.close();
+      saved++;
+      if (pick.renamed) renamed++;
+    } catch {
+      failed++;
+    }
+  }
+  let msg = `Saved ${saved} photo${saved === 1 ? '' : 's'}`;
+  if (renamed) msg += ` (${renamed} renamed to avoid overwriting)`;
+  if (failed) msg += `. ${failed} failed`;
+  toast(msg, 4000);
+};
 
 $('files').onchange = e => load(e.target.files);
 $('size').oninput = e => document.documentElement.style.setProperty('--size', e.target.value + 'px');
-$('onlyFav').onclick = e => { grid.classList.toggle('hide-unfav'); e.target.classList.toggle('on'); e.target.textContent = grid.classList.contains('hide-unfav') ? 'Show all' : 'Show favorites only'; };
 const favNames = () => photos.filter(p => favs.has(p.name)).map(p => p.name);
 $('copy').onclick = async () => { const t = favNames().join('\n'); try { await navigator.clipboard.writeText(t); toast('Copied ' + favNames().length + ' filenames'); } catch { prompt('Copy these:', t); } };
-$('download').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([favNames().join('\n')], { type: 'text/plain' })); a.download = 'favorite-photos.txt'; a.click(); };
-$('clear').onclick = () => { if (confirm('Clear all favorites?')) { favs.clear(); save(); render(); } };
+$('clear').onclick = () => { if (confirm('Clear all favorites?')) { favs.clear(); saveFavs(); renderAll(); } };
 
 ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('hover'); }));
 document.addEventListener('dragleave', () => $('drop').classList.remove('hover'));
 document.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('hover'); load(e.dataTransfer.files); });
+
+renderViews();
+updateCount();
+updateSaveLabel();
 </script>
 </body>
 </html>
